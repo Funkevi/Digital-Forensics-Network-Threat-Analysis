@@ -1,0 +1,53 @@
+{
+  "hostname": "DFIR-INVESTIGATION-WKS01",
+  "system_uuid": "A89F-4412-BC90-7812DF912401",
+  "os_name": "Windows 11 Enterprise x64",
+  "os_version": "10.0.22631 Build 22631",
+  "cpu_architecture": "x86_64",
+  "total_ram_gb": 32.0,
+  "disk_drives": [
+    {
+      "device": "\\\\.\\PhysicalDrive0",
+      "model": "NVMe Samsung SSD 980 PRO 1TB",
+      "size_gb": 1000.2
+    },
+    {
+      "device": "\\\\.\\PhysicalDrive1",
+      "model": "Kingston DataTraveler 3.0 USB",
+      "size_gb": 64.0
+    }
+  ],
+  "usb_history": [
+    {
+      "device_id": "USB\\VID_0951&PID_1666\\00187D0F1B9C",
+      "vendor_name": "Kingston Technology",
+      "product_name": "DataTraveler 3.0 Flash Drive",
+      "serial_number": "00187D0F1B9C",
+      "first_connected": "2026-08-01 14:22:10 UTC",
+      "last_connected": "2026-08-10 10:15:44 UTC",
+      "drive_letter": "E:"
+    }
+  ],
+  "network_adapters": [
+    {
+      "interface_name": "Ethernet Adapter (Intel I219-LM)",
+      "mac_address": "00:1A:2B:3C:4D:5E",
+      "ip_addresses": [
+        "192.168.1.105"
+      ],
+      "dhcp_enabled": true
+    }
+  ],
+  "user_accounts": [
+    {
+      "username": "Administrator",
+      "sid": "S-1-5-21-34981-500",
+      "role": "Domain Admin"
+    },
+    {
+      "username": "VictimUser",
+      "sid": "S-1-5-21-34981-1001",
+      "role": "Standard User"
+    }
+  ]
+}
