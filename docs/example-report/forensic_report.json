@@ -1,0 +1,156 @@
+{
+  "incident_id": "INC-2026-DFIR-001",
+  "severity": "CRITICAL",
+  "summary": "Forensic investigation identified 1 attacker IP(s), 3 suspicious domain(s), and 5 potentially exfiltrated data artifact(s) on target system 'DFIR-INVESTIGATION-WKS01'.",
+  "target_host": "DFIR-INVESTIGATION-WKS01",
+  "attacker_ips": [
+    {
+      "ip_address": "203.0.113.89",
+      "threat_score": 65.0,
+      "risk_level": "HIGH",
+      "total_bytes_sent": 1920,
+      "total_packets_sent": 30,
+      "distinct_target_ports": 30,
+      "flag_anomalies": [
+        "Unanswered SYN requests"
+      ],
+      "attack_vectors": [
+        "Port Scanning / Network Reconnaissance",
+        "SYN Flood / TCP Connection Exhaustion"
+      ],
+      "is_attacker": true
+    },
+    {
+      "ip_address": "198.51.100.45",
+      "threat_score": 25.0,
+      "risk_level": "MEDIUM",
+      "total_bytes_sent": 7500000,
+      "total_packets_sent": 50,
+      "distinct_target_ports": 1,
+      "flag_anomalies": [],
+      "attack_vectors": [
+        "High Volume Data Transfer / Exfiltration"
+      ],
+      "is_attacker": false
+    }
+  ],
+  "anomalies": [
+    {
+      "window_start": 1770630025.0,
+      "window_end": 1770630030.0,
+      "metric": "port_scan",
+      "observed_value": 30.0,
+      "baseline_mean": 1.0,
+      "z_score": 15.0,
+      "severity": "HIGH",
+      "description": "Port sweep/reconnaissance activity from 203.0.113.89: 30 distinct ports targeted",
+      "affected_ips": [
+        "203.0.113.89"
+      ]
+    }
+  ],
+  "suspicious_browser_artifacts": [
+    {
+      "timestamp_utc": "2026-04-07 03:46:40 UTC",
+      "url": "http://198.51.100.45/exfil_portal",
+      "title": "Direct IP Connection",
+      "visit_count": 2,
+      "typed_count": 1,
+      "artifact_type": "VISIT",
+      "domain": "198.51.100.45",
+      "is_suspicious": true,
+      "suspicious_reason": "Direct IP web connection detected: 198.51.100.45",
+      "download_path": null,
+      "file_size_bytes": null
+    },
+    {
+      "timestamp_utc": "2026-04-07 04:46:40 UTC",
+      "url": "https://pastebin.com/raw/malicious_script_v2",
+      "title": "Pastebin Raw Payload",
+      "visit_count": 1,
+      "typed_count": 0,
+      "artifact_type": "VISIT",
+      "domain": "pastebin.com",
+      "is_suspicious": true,
+      "suspicious_reason": "Suspicious exfiltration / host domain keyword matched: 'pastebin'",
+      "download_path": null,
+      "file_size_bytes": null
+    },
+    {
+      "timestamp_utc": "2026-04-07 05:46:40 UTC",
+      "url": "https://anonfiles.com/download/exfil_data.zip",
+      "title": "AnonFiles Exfil Storage",
+      "visit_count": 3,
+      "typed_count": 1,
+      "artifact_type": "VISIT",
+      "domain": "anonfiles.com",
+      "is_suspicious": true,
+      "suspicious_reason": "Suspicious exfiltration / host domain keyword matched: 'anonfiles'",
+      "download_path": null,
+      "file_size_bytes": null
+    },
+    {
+      "timestamp_utc": "2026-04-07 04:00:00 UTC",
+      "url": "http://198.51.100.45/payload.exe",
+      "title": "Download: invoice_2026.pdf.exe",
+      "visit_count": 1,
+      "typed_count": 0,
+      "artifact_type": "DOWNLOAD",
+      "domain": "198.51.100.45",
+      "is_suspicious": true,
+      "suspicious_reason": "Direct IP web connection detected: 198.51.100.45",
+      "download_path": "C:\\Users\\Victim\\Downloads\\invoice_2026.pdf.exe",
+      "file_size_bytes": 4850000
+    },
+    {
+      "timestamp_utc": "2026-04-07 05:56:40 UTC",
+      "url": "http://198.51.100.45/exfil_data.zip",
+      "title": "Download: stolen_database_backup.zip",
+      "visit_count": 1,
+      "typed_count": 0,
+      "artifact_type": "DOWNLOAD",
+      "domain": "198.51.100.45",
+      "is_suspicious": true,
+      "suspicious_reason": "Direct IP web connection detected: 198.51.100.45",
+      "download_path": "C:\\Users\\Victim\\Downloads\\stolen_database_backup.zip",
+      "file_size_bytes": 245000000
+    }
+  ],
+  "timeline": [
+    {
+      "timestamp": "2026-04-07 03:46:40 UTC",
+      "source": "Browser Forensics",
+      "event": "Access to 198.51.100.45 - Direct IP Connection [VISIT]"
+    },
+    {
+      "timestamp": "2026-04-07 04:46:40 UTC",
+      "source": "Browser Forensics",
+      "event": "Access to pastebin.com - Pastebin Raw Payload [VISIT]"
+    },
+    {
+      "timestamp": "2026-04-07 05:46:40 UTC",
+      "source": "Browser Forensics",
+      "event": "Access to anonfiles.com - AnonFiles Exfil Storage [VISIT]"
+    },
+    {
+      "timestamp": "2026-04-07 04:00:00 UTC",
+      "source": "Browser Forensics",
+      "event": "Access to 198.51.100.45 - Download: invoice_2026.pdf.exe [DOWNLOAD]"
+    },
+    {
+      "timestamp": "2026-04-07 05:56:40 UTC",
+      "source": "Browser Forensics",
+      "event": "Access to 198.51.100.45 - Download: stolen_database_backup.zip [DOWNLOAD]"
+    },
+    {
+      "timestamp": "t=1770630025.0s",
+      "source": "Network Threat Analyzer",
+      "event": "PORT_SCAN Anomaly: Port sweep/reconnaissance activity from 203.0.113.89: 30 distinct ports targeted (Z-Score: 15.0)"
+    },
+    {
+      "timestamp": "2026-08-10 10:15:44 UTC",
+      "source": "Disk Hardware Forensics",
+      "event": "USB Storage Device mounted: Kingston Technology DataTraveler 3.0 Flash Drive"
+    }
+  ]
+}

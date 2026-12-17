@@ -1,100 +1,171 @@
-# Digital Forensics & Network Threat Analysis Platform
+# Digital Forensics & Network Threat Analysis
 
-[![Python Version](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://python.org)
-[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-passing-brightgreen.svg)](tests/)
+**A command-line DFIR tool that reads packet captures, browser history and host metadata, isolates attacker IPs, and rebuilds the data-exfiltration timeline into an incident report.**
 
-An end-to-end Python forensic investigation and network threat analysis toolkit. This platform analyzes captured network traffic (PCAP/JSON) for volume anomalies, isolates exact attacker IP addresses, parses browser SQLite databases for malware/exfiltration artifacts, extracts system hardware metadata from disk images, and reconstructs unified data exfiltration timelines into executive HTML/Markdown incident reports.
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![Scapy](https://img.shields.io/badge/packets-Scapy-2b5b84)
+![Tests](https://img.shields.io/badge/tests-6%20passed-2e7d32)
 
----
-
-## Key Features
-
-- **Network Threat & Anomaly Detection**:
-  - Statistical volume anomaly detection using Z-scores and moving time window metrics.
-  - Identification of traffic volume bursts, packet rate spikes, and reconnaissance sweeps.
-- **Attacker IP Isolation & Profiling**:
-  - Scoring engine evaluating connection rates, TCP flag anomalies (SYN floods, NULL scans), target port counts, and volume thresholds to isolate malicious external IPs.
-- **Browser Forensics (SQLite Examiner)**:
-  - Parses Chrome, Edge, and Firefox SQLite databases (`History`, `Downloads`, `moz_places`).
-  - WebKit and Epoch timestamp conversion to UTC.
-  - Detection and flagging of suspicious domain endpoints (e.g. pastebins, dynamic DNS, exfiltration hosts, raw IP connection URLs).
-- **Disk Image & Hardware Metadata Extraction**:
-  - Forensic extraction of system UUID, hostname, CPU/RAM specs, mounted USB storage histories, network adapter MAC addresses, and user accounts.
-- **Exfiltration Timeline Reconstruction & Reporting**:
-  - Cross-domain event correlation to produce chronological incident timelines.
-  - Automated generation of executive reports in HTML, Markdown, and JSON.
+An investigator usually has three separate piles of evidence: network traffic, the browser history of the affected machine, and details about the hardware and USB devices on it. This tool analyses all three and **correlates them** into one incident: who attacked, how, which sites were used to move data out, and in what order it happened.
 
 ---
 
-## Directory Structure
+## Contents
+
+- [What it finds](#what-it-finds)
+- [Pipeline](#pipeline)
+- [Detection methods](#detection-methods)
+- [Proof: an example investigation](#proof-an-example-investigation)
+- [Quick start](#quick-start)
+- [Command reference](#command-reference)
+- [Running the tests](#running-the-tests)
+- [Project structure](#project-structure)
+- [Limitations](#limitations)
+
+---
+
+## What it finds
+
+| Evidence | What is extracted |
+|---|---|
+| **Network traffic** (`.pcap` via Scapy, or a JSON capture) | Volume spikes, port scans, SYN floods, NULL and XMAS scans, large outbound transfers, and a 0–100 threat score for each external IP |
+| **Browser history** (Chrome / Edge SQLite, Firefox `places.sqlite`, or JSON export) | Visits and downloads, direct-to-IP connections, and known exfiltration or paste sites (Pastebin, AnonFiles, Mega, ngrok, DuckDNS and others) |
+| **Host metadata** (JSON image metadata, or the live system) | Hostname, system UUID, OS build, network adapters and the history of mounted USB storage devices |
+| **Correlation** | A single, time-ordered exfiltration timeline across all three sources and an overall incident severity |
+
+Results are written as an **HTML report**, a **Markdown report** and a machine-readable **JSON report**, and shown in the terminal.
+
+## Pipeline
 
 ```
-digital-forensics-threat-analysis/
-├── network_analyzer/          # PCAP parser, volume anomaly detector, attacker IP isolator
-│   ├── pcap_parser.py
-│   ├── anomaly_detector.py
-│   └── ip_isolator.py
-├── forensics/                 # SQLite browser history parser, hardware metadata, exfiltration tracer
-│   ├── browser_parser.py
-│   ├── hardware_metadata.py
-│   └── exfiltration_tracer.py
-├── reporting/                 # Executive report generators (HTML / Markdown / JSON)
-│   └── report_generator.py
-├── sample_data/               # Generated test artifacts (PCAP JSON, SQLite DB, Disk Metadata)
-├── tests/                     # Unit test suite
-│   └── test_forensics.py
-├── cli.py                     # Command Line Interface
-├── sample_data_generator.py   # Synthetic evidence generator
-├── requirements.txt           # Project dependencies
-└── README.md                  # Project documentation
+ packet capture ──► PCAPParser ──► AnomalyDetector ──┐
+                                └► IPIsolator ───────┤
+ browser history ─► BrowserForensicsParser ──────────┼──► ExfiltrationTracer ──► ReportGenerator
+ host metadata ───► HardwareMetadataExtractor ───────┘    (timeline, severity)     (HTML / MD / JSON)
 ```
 
----
+## Detection methods
 
-## Quick Start
+| Technique | How it works | Module |
+|---|---|---|
+| Volume anomalies | Traffic is grouped into 5-second windows. Bytes and packets per window are compared with the capture's own mean; any window with a **z-score ≥ 2.0** is flagged. | `network_analyzer/anomaly_detector.py` |
+| Port-scan detection | Counts distinct destination ports contacted by each source. | `network_analyzer/anomaly_detector.py` |
+| Attacker isolation | Profiles every IP outside the internal range (`192.168.0.0/16` by default): bytes, ports, and TCP flag patterns (SYN without ACK, NULL, XMAS = FIN+URG+PSH). These feed a 0–100 threat score and a list of attack vectors. | `network_analyzer/ip_isolator.py` |
+| Browser artefacts | Reads the `urls` and `downloads` tables, converts WebKit and Firefox timestamps to UTC, and flags direct-IP access and 18 exfiltration or C2 keywords. | `forensics/browser_parser.py` |
+| Host and USB metadata | Reads image metadata or, with `--disk live`, the running system. | `forensics/hardware_metadata.py` |
+| Exfiltration tracing | Merges network anomalies, flagged IPs and browser events into one timeline and rates the incident. | `forensics/exfiltration_tracer.py` |
 
-### 1. Installation
+## Proof: an example investigation
 
-Clone the repository and install the dependencies:
+The repository includes a sample case (**synthetic data**, generated by `sample_data_generator.py`): 180 packets, a Chrome history database and the metadata of a workstation. Running the full pipeline on it:
+
+```bash
+python cli.py analyze --pcap sample_data/network_traffic.json \
+                      --browser sample_data/chrome_history.sqlite \
+                      --disk sample_data/disk_metadata.json \
+                      --out-html docs/example-report/forensic_report.html \
+                      --out-md   docs/example-report/forensic_report.md \
+                      --out-json docs/example-report/forensic_report.json
+```
+
+```
+[+] Loaded 180 network packets.
+[+] Detected 1 traffic anomaly event(s).
+[+] Isolated 2 high-threat IP address(es).
+[+] Extracted 7 browser artifacts (5 flagged suspicious/malicious).
+[+] Extracted metadata for target system 'DFIR-INVESTIGATION-WKS01'.
+[+] Incident Summary: Severity=CRITICAL | Attacker IPs=1 | Suspicious Domains=3
+```
+
+**Attackers isolated**
+
+| Attacker IP | Threat score | Risk | Bytes | Ports | Attack vectors |
+|---|---|---|---|---|---|
+| `203.0.113.89` | 65.0 / 100 | HIGH | 1,920 | 30 | Port scanning, SYN flood |
+| `198.51.100.45` | 25.0 / 100 | MEDIUM | 7,500,000 | 1 | High-volume data transfer (exfiltration) |
+
+**Correlated evidence.** The browser history shows the same `198.51.100.45` address being visited directly, an `invoice_2026.pdf.exe` downloaded from it, and visits to **Pastebin** and **AnonFiles**. It ends with a `stolen_database_backup.zip` transfer. The network evidence and the browser evidence point to the same host, and the tool places them on one timeline.
+
+The complete generated reports are committed so they can be inspected without running anything:
+
+- [`docs/example-report/forensic_report.md`](docs/example-report/forensic_report.md)
+- [`docs/example-report/forensic_report.html`](docs/example-report/forensic_report.html) (download and open in a browser)
+- [`docs/example-report/forensic_report.json`](docs/example-report/forensic_report.json)
+
+## Quick start
 
 ```bash
 git clone https://github.com/Funkevi/Digital-Forensics-Network-Threat-Analysis.git
 cd Digital-Forensics-Network-Threat-Analysis
+python -m venv .venv
+# Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
+
+python cli.py generate-sample      # recreate the sample evidence
+python cli.py analyze --pcap sample_data/network_traffic.json \
+                      --browser sample_data/chrome_history.sqlite \
+                      --disk sample_data/disk_metadata.json
 ```
 
-### 2. Generate Sample Evidence
+## Command reference
 
-Create synthetic network traffic capture, Chrome history SQLite database, and disk metadata:
-
-```bash
+```
 python cli.py generate-sample
+python cli.py analyze --pcap PATH [--browser PATH] [--disk PATH|live]
+                      [--out-html FILE] [--out-md FILE] [--out-json FILE]
 ```
 
-### 3. Run Analysis Pipeline
+| Option | Meaning |
+|---|---|
+| `--pcap` | Packet capture: a real `.pcap` file or a JSON capture (required) |
+| `--browser` | Chrome/Edge `History` or Firefox `places.sqlite`, or a JSON export |
+| `--disk` | Host metadata JSON, or `live` to read the machine running the tool (default) |
+| `--out-html`, `--out-md`, `--out-json` | Report destinations |
 
-Execute the forensic analysis and generate incident reports:
+**Working on real evidence:** copy the browser database before analysis (browsers lock it while open), work from a forensic copy rather than the original, and record file hashes in your case notes.
+
+## Running the tests
 
 ```bash
-python cli.py analyze \
-  --pcap sample_data/network_traffic.json \
-  --browser sample_data/chrome_history.sqlite \
-  --disk sample_data/disk_metadata.json \
-  --out-html forensic_report.html \
-  --out-md forensic_report.md
+python -m pytest -v tests
 ```
 
-### 4. Run Unit Tests
-
-Verify suite functionality:
-
-```bash
-python -m unittest discover -s tests
+```
+tests/test_forensics.py::TestDigitalForensics::test_anomaly_detection PASSED
+tests/test_forensics.py::TestDigitalForensics::test_attacker_ip_isolation_and_xmas_scan PASSED
+tests/test_forensics.py::TestDigitalForensics::test_browser_sqlite_parser PASSED
+tests/test_forensics.py::TestDigitalForensics::test_live_hardware_metadata_extraction PASSED
+tests/test_forensics.py::TestDigitalForensics::test_pcap_json_parser PASSED
+tests/test_forensics.py::TestDigitalForensics::test_report_generation PASSED
+============================== 6 passed in 0.25s ==============================
 ```
 
----
+The tests cover packet parsing, z-score anomaly detection, attacker isolation including an XMAS scan, Chrome SQLite parsing with timestamp conversion, live metadata extraction and report generation.
 
-## License
+## Project structure
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+```
+Digital-Forensics-Network-Threat-Analysis/
+├── cli.py                       # Entry point: generate-sample, analyze
+├── network_analyzer/
+│   ├── pcap_parser.py           # .pcap (Scapy) and JSON capture parsing
+│   ├── anomaly_detector.py      # Windowed z-score and port-scan detection
+│   └── ip_isolator.py           # Per-IP profiling and threat scoring
+├── forensics/
+│   ├── browser_parser.py        # Chrome/Edge/Firefox history and downloads
+│   ├── hardware_metadata.py     # Host, adapter and USB history metadata
+│   └── exfiltration_tracer.py   # Cross-source timeline and severity
+├── reporting/
+│   └── report_generator.py      # HTML, Markdown and JSON reports
+├── sample_data/                 # Synthetic case evidence
+├── sample_data_generator.py
+├── docs/example-report/         # Reports produced from the sample case
+└── tests/test_forensics.py
+```
+
+## Limitations
+
+- **The sample case is synthetic.** It is built to exercise every detector; real captures are noisier.
+- **Baselines come from the capture itself.** The z-score compares each window with the rest of the same capture, so a capture that is entirely malicious has no clean baseline.
+- **Keyword-based domain flagging.** Suspicious sites come from a fixed keyword list, not a live threat-intelligence feed. Integrating a feed (for example, OpenCTI or abuse.ch) is a natural next step.
+- **The threat score is a heuristic** for ranking IPs during triage, not a verdict.

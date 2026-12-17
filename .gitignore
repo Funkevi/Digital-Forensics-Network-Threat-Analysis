@@ -42,3 +42,6 @@ htmlcov/
 forensic_report.html
 forensic_report.md
 forensic_report.json
+
+# Keep the committed example reports
+!docs/example-report/*
